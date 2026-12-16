@@ -176,8 +176,17 @@ export class YarnGame {
   getTiePoint(plush) {
     if (!plush.tiedTo) return null;
     if (plush.tiedTo.type === 'target') {
-      const geometry = this.getTargetGeometry(this.getTarget(plush.tiedTo.id));
-      return { x: geometry.x, y: geometry.y };
+      const target = this.getTarget(plush.tiedTo.id);
+      const geometry = this.getTargetGeometry(target);
+      const index = target.tiedBy.indexOf(plush.id);
+      const count = target.tiedBy.length;
+      if (index < 0 || count <= 1) return { x: geometry.x, y: geometry.y };
+      const step = count === 2 ? 0.9 : 0.8;
+      const angle = Math.PI + (index - (count - 1) / 2) * step;
+      return {
+        x: geometry.x + Math.cos(angle) * 18,
+        y: geometry.y + Math.sin(angle) * 18
+      };
     }
     const other = this.getPlush(plush.tiedTo.id);
     return this.getBodyGeometry(other).loop;
@@ -490,15 +499,20 @@ export class YarnGame {
     if (this.status === 'failed') return this.level.failHint;
     if (this.status === 'success') return this.level.successHint;
     if (this.interaction?.type === 'looseEnd') {
-      return '经过钉子会自动绕线，松手系在发光的线圈上';
+      if (this.level.dragLooseHint) return this.level.dragLooseHint;
+      return this.pegs.length
+        ? '线头经过钉子会自动绕线，松手系在发光的线圈上'
+        : '松手把线头系在发光的线圈上';
     }
-    if (this.interaction?.type === 'knot') return '拖远一点把结解开';
+    if (this.interaction?.type === 'knot') return '按住线结，向外拖远一点就解开了';
     if (this.blockedHint) return this.blockedHint;
 
-    if (this.goal.type === 'latchAllAndUntie' && this.targets.every((target) => target.latched)) {
-      return this.level.untieHint || '机关锁定啦，把所有线都解开';
-    }
+    if (this.goal.type === 'latchAll') return this.getLatchAllHint();
+    if (this.goal.type === 'latchAllAndUntie') return this.getMusicHint();
+    return this.getReachHint();
+  }
 
+  getReachHint() {
     const target =
       this.targets.find((item) => !item.latched && item.progress < 1) || this.targets[0];
     const contributors = this.getContributors(target.id);
@@ -508,20 +522,63 @@ export class YarnGame {
       }
       const anyTied = this.plushies.some((plush) => plush.tiedTo);
       const hasFreePlush = this.plushies.some((plush) => !plush.tiedTo);
-      if (anyTied && !target.introHint) {
-        return this.level.helperHint || '把线头系到需要拉动的线圈上';
-      }
-      if (anyTied && !hasFreePlush) {
+      if (anyTied && (!target.introHint || !hasFreePlush)) {
         return this.level.helperHint || '把线头系到需要拉动的线圈上';
       }
       return target.introHint || this.level.introHint;
     }
     const capacity = contributors.reduce((sum, plush) => sum + plush.maxPull, 0);
     if (capacity < target.required && this.plushies.some((plush) => !plush.tiedTo)) {
-      return this.level.needMoreHint || '一只不够长，把另一只也系上，一起拉';
+      return this.level.needMoreHint || '一只不够长：把另一只也系上，轮流拉';
     }
     if (target.progress > 0) return this.level.pullHint;
     return this.level.tiedHint;
+  }
+
+  getLatchAllHint() {
+    const pending = this.targets.filter((target) => !target.latched);
+    if (pending.length === 0) return this.level.successHint;
+    const available = pending.filter(
+      (target) => !target.blockedBy || this.isGateOpen(target.blockedBy)
+    );
+    const target = available[0] || pending[0];
+    if (target.blockedBy && !this.isGateOpen(target.blockedBy)) {
+      return target.blockedHint || this.level.blockedHint;
+    }
+    const contributors = this.getContributors(target.id);
+    if (contributors.length > 0) {
+      if (target.progress > 0) return target.pullHint || this.level.pullHint;
+      return target.tiedHint || this.level.tiedHint;
+    }
+    const blockedPeg = (target.requiredPegs || []).find((pegId) => this.pegIsFull(pegId, null));
+    if (blockedPeg) {
+      return target.pegBlockedHint || this.level.pegBlockedHint || this.level.pegFullHint;
+    }
+    return target.introHint || this.level.introHint;
+  }
+
+  getMusicHint() {
+    const target = this.targets[0];
+    const total = this.plushies.length;
+    if (!target.latched) {
+      const tiedCount = this.getContributors(target.id).length;
+      if (tiedCount < total) {
+        if (tiedCount === 0) return target.introHint || this.level.introHint;
+        const missing = total - tiedCount;
+        const rest = missing === 1 ? '最后一只' : '另外两只';
+        return `已系好 ${tiedCount}/${total} 只：把${rest}的线头也系到音乐盒上`;
+      }
+      if (target.progress > 0.001) {
+        const remaining = Math.max(0, Math.ceil(target.required - target.pullSum));
+        return `还差 ${remaining} 拉伸量：换一只继续向箭头拉，别拉过头`;
+      }
+      return this.level.tiedHint;
+    }
+    const stillTied = this.plushies.filter((plush) => plush.tiedTo).length;
+    if (stillTied > 0) {
+      return `发条锁定啦！按住线结向外拖，解开 ${stillTied} 根`;
+    }
+    return this.level.successHint;
   }
 
   getHandles() {

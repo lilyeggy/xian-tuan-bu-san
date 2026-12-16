@@ -445,7 +445,7 @@ function drawPegs(ctx, state, time) {
     if (near) {
       const pulse = 22 + Math.sin(time * 0.008) * 3;
       ctx.save();
-      ctx.strokeStyle = 'rgba(244, 184, 83, 0.85)';
+      ctx.strokeStyle = peg.full ? 'rgba(233, 107, 107, 0.9)' : 'rgba(244, 184, 83, 0.85)';
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.arc(peg.x, peg.y, pulse, 0, Math.PI * 2);
@@ -1056,13 +1056,58 @@ function drawKnot(ctx, plush, state, time) {
   ctx.restore();
 }
 
-function drawGuide(ctx, plush, state, game, time) {
+function drawUntieCue(ctx, point, time) {
+  const pulse = 17 + Math.sin(time * 0.007) * 3;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(215, 110, 115, 0.92)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.arc(point.x, point.y, pulse, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const label = '先解开';
+  const width = measureText(ctx, label, 10, 800) + 16;
+  const labelY = point.y - 44;
+  ctx.shadowColor = 'rgba(88, 57, 68, 0.16)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
+  fillRoundRect(
+    ctx,
+    point.x - width / 2,
+    labelY,
+    width,
+    18,
+    9,
+    'rgba(255, 255, 255, 0.96)',
+    '#EFC2B8',
+    1.5
+  );
+  ctx.shadowColor = 'transparent';
+  drawText(ctx, label, point.x, labelY + 9.5, 10, COLORS.coralDark, {
+    align: 'center',
+    weight: 800
+  });
+  ctx.restore();
+}
+
+function drawGuide(ctx, plush, state, game, time, cueDrawn) {
   if (plush.tiedTo || !plush.looseEnd || state.status !== 'playing') return;
   if (state.interaction?.type === 'looseEnd' && state.interaction.plushId === plush.id) return;
   const target = game.targets.find(
     (item) => !item.latched && !(item.blockedBy && !game.isGateOpen(item.blockedBy))
   );
   if (!target) return;
+  const blockingPeg = (target.requiredPegs || []).find((pegId) => game.pegIsFull(pegId, plush.id));
+  if (blockingPeg) {
+    for (const other of state.plushies) {
+      if (!other.tiedTo || !other.route.includes(blockingPeg) || !other.tiePoint) continue;
+      if (cueDrawn.has(other.id)) continue;
+      cueDrawn.add(other.id);
+      drawUntieCue(ctx, other.tiePoint, time);
+    }
+    return;
+  }
   const geometry = game.getTargetGeometry(target);
   const pegPoints = (target.requiredPegs || [])
     .map((pegId) => state.pegs.find((peg) => peg.id === pegId))
@@ -1521,10 +1566,10 @@ function drawHintPill(ctx, state) {
   fillRoundRect(ctx, 20, 16, 350, 46, 23, 'rgba(255, 255, 255, 0.95)', '#F0D8C7', 2);
   ctx.restore();
   drawYarnIcon(ctx, 45, 39, 13, COLORS.coral, COLORS.coralDark);
-  drawText(ctx, state.hint, 206, 40, 14, COLORS.ink, {
+  drawText(ctx, state.hint, 212, 40, 14, COLORS.ink, {
     align: 'center',
-    maxWidth: 296,
-    minSize: 11,
+    maxWidth: 278,
+    minSize: 10,
     weight: 800
   });
 
@@ -1574,7 +1619,7 @@ function drawGoalCard(ctx, state, level) {
     );
   }
   if (needsUntie) {
-    drawText(ctx, `收线 ${untied}/${state.plushies.length}`, 350, 606, 11, COLORS.muted, {
+    drawText(ctx, `解线 ${untied}/${state.plushies.length}`, 350, 606, 11, COLORS.muted, {
       align: 'right',
       weight: 800
     });
@@ -1647,8 +1692,9 @@ export function renderGame(ctx, game, time = 0, options = {}) {
   for (const plush of state.plushies) {
     drawThread(ctx, plush, state);
   }
+  const cueDrawn = new Set();
   for (const plush of state.plushies) {
-    drawGuide(ctx, plush, state, game, time);
+    drawGuide(ctx, plush, state, game, time, cueDrawn);
   }
   state.plushies.forEach((plush, index) => {
     const levelPlush = level.plushies.find((item) => item.id === plush.id) || null;
