@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#F5E7DA" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>线团不散 · 抽毛线玩法原型</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">🧶</div>
+          <div class="brand-copy">
+            <h1>线团不散</h1>
+            <p>抽毛线玩法原型</p>
+          </div>
+        </div>
+        <nav id="levelTabs" class="level-tabs" aria-label="关卡"></nav>
+        <button id="resetBtn" class="icon-btn" type="button" aria-label="重置本关" title="重置本关">↺</button>
+      </header>
+
+      <main id="stage">
+        <canvas id="game" aria-label="线团不散玩法场景"></canvas>
+        <div id="overlay" class="overlay" hidden>
+          <section class="result-card" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+            <div id="overlayMark" class="result-mark" aria-hidden="true">🧶</div>
+            <div id="overlayStars" class="result-stars" aria-hidden="true"></div>
+            <h2 id="overlayTitle">过关啦</h2>
+            <p id="overlayMessage"></p>
+            <div class="result-actions">
+              <button id="overlayPrimary" class="btn btn-primary" type="button">下一关</button>
+              <button id="overlaySecondary" class="btn btn-secondary" type="button">再玩一次</button>
+            </div>
+          </section>
+        </div>
+        <div id="intro" class="overlay overlay-intro" hidden>
+          <section class="result-card intro-card" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+            <div class="result-mark" aria-hidden="true">🧶</div>
+            <h2 id="introTitle">三步就能玩</h2>
+            <ol class="intro-steps">
+              <li><b>拖线头</b>：把发光的线头拖到线圈上，松手就打结；经过钉子会自动绕线。</li>
+              <li><b>拉身体</b>：抓住绒绒身体朝箭头方向拉，把机关拉到位；几只可以一起分担。</li>
+              <li><b>别拉过头</b>：身体下面的绿点就是剩余线量，拉空会散架；拖线结可以解开重来。</li>
+            </ol>
+            <div class="result-actions">
+              <button id="introStart" class="btn btn-primary" type="button">开始</button>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <footer class="bottombar">
+        <span class="controls">拖线头打结 · 拖绒绒拉 · 拖结解开</span>
+        <div class="bottom-actions">
+          <button id="helpBtn" class="icon-btn" type="button" aria-label="玩法说明" title="玩法说明">?</button>
+          <button id="soundBtn" class="sound-btn" type="button" aria-label="关闭音效">🔊</button>
+        </div>
+      </footer>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
